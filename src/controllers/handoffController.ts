@@ -1,57 +1,97 @@
 import { Request, Response, NextFunction } from 'express';
 import { StatusCodes } from 'http-status-codes';
-import Delivery, { DeliveryStatus } from '../models/Delivery';
-import auditService from '../services/auditService';
-import { hashQrToken, verifyQrToken } from '../utils/qrToken';
-import AppError from '../utils/AppError';
+import type { IUser } from '../interfaces/IUser';
+import logger from '../config/logger';
+import { deliveryProofService } from '../services/deliveryProofService';
+import handoffTokenService, { HandoffScanContext } from '../services/handoffTokenService';
 import { sendSuccess } from '../utils/responseWrapper';
 
-export async function verifyHandoffQr(req: Request, res: Response, next: NextFunction): Promise<void> {
-  const token = typeof req.body?.token === 'string' ? req.body.token : '';
-  const deliveryId = req.params.id;
-  const device = String(req.headers['user-agent'] ?? '').slice(0, 512);
-  const ip = req.ip?.slice(0, 64);
+/**
+ * Handoff (QR) token lifecycle endpoints (#376) + backend-orchestrated
+ * on-chain completion trigger (#373). State-machine enforcement lives in
+ * handoffTokenService; completion submission in deliveryProofService.
+ */
 
-  let outcome: 'verified' | 'invalid' | 'expired' | 'reused' = 'invalid';
+function scanContext(req: Request): HandoffScanContext {
+  const user = (req as Request & { user?: IUser }).user;
+  return {
+    device: String(req.headers['user-agent'] ?? '').slice(0, 512),
+    ip: req.ip?.slice(0, 64),
+    actorId: user?._id ? String(user._id) : undefined,
+  };
+}
+
+/** POST /api/v1/deliveries/:id/handoff/verify — one-time verification. */
+export async function verifyHandoffQr(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
   try {
-    let decoded;
+    const token = typeof req.body?.token === 'string' ? req.body.token : '';
+    const result = await handoffTokenService.verifyToken({
+      deliveryId: req.params.id,
+      token,
+      context: scanContext(req),
+    });
+    // #373: submit on-chain completion now handoff is verified. Failure
+    // never undoes verification — service retries/DLQs, delivery stays
+    // in_progress until on-chain success. Outcome reported, not thrown.
+    let onChainCompletion: { outcome: string; transactionHash?: string } = { outcome: 'dlq' };
     try {
-      decoded = verifyQrToken(token);
+      const completion = await deliveryProofService.submitOnChainCompletion(result.deliveryId);
+      onChainCompletion = {
+        outcome: completion.outcome,
+        ...(completion.transactionHash ? { transactionHash: completion.transactionHash } : {}),
+      };
     } catch (error) {
-      outcome = error instanceof Error && error.message.includes('expired') ? 'expired' : 'invalid';
-      await auditService.recordHandoffScan({ deliveryId, token: hashQrToken(token), outcome, device, ip });
-      await auditService.flushHandoffScans();
-      throw error;
+      logger.error(
+        `[Handoff] On-chain completion trigger failed — delivery=${result.deliveryId}: ` +
+          `${error instanceof Error ? error.message : String(error)}`,
+      );
     }
-
-    if (decoded.deliveryId !== deliveryId) {
-      await auditService.recordHandoffScan({ deliveryId, token: hashQrToken(token), outcome: 'invalid', device, ip });
-      await auditService.flushHandoffScans();
-      throw new AppError('QR token does not belong to this delivery', StatusCodes.BAD_REQUEST);
-    }
-
-    const delivery = await Delivery.findOneAndUpdate(
+    sendSuccess(
+      res,
       {
-        _id: deliveryId,
-        status: DeliveryStatus.IN_PROGRESS,
-        handoffTokenHash: hashQrToken(token),
-        handoffTokenExpiresAt: { $gt: new Date() },
-        handoffTokenUsedAt: { $exists: false },
+        verified: result.verified,
+        deliveryId: result.deliveryId,
+        state: result.state,
+        verifiedAt: result.verifiedAt,
+        expiresAt: result.expiresAt,
+        onChainCompletion,
       },
-      { $set: { handoffTokenUsedAt: new Date() } },
-      { new: true },
-    ).lean();
+      'Handoff verified',
+      StatusCodes.OK,
+    );
+  } catch (error) {
+    next(error);
+  }
+}
 
-    if (!delivery) {
-      outcome = 'reused';
-      await auditService.recordHandoffScan({ deliveryId, token: hashQrToken(token), outcome, device, ip });
-      await auditService.flushHandoffScans();
-      throw new AppError('QR token is expired or already used', StatusCodes.CONFLICT);
-    }
+/** GET /api/v1/deliveries/:id/handoff/status */
+export async function getHandoffStatus(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    const status = await handoffTokenService.getStatus(req.params.id);
+    sendSuccess(res, status, 'Handoff token status retrieved', StatusCodes.OK);
+  } catch (error) {
+    next(error);
+  }
+}
 
-    await auditService.recordHandoffScan({ deliveryId, token: hashQrToken(token), outcome: 'verified', device, ip });
-    await auditService.flushHandoffScans();
-    sendSuccess(res, { verified: true, deliveryId, expiresAt: decoded.expiresAt }, 'Handoff verified', StatusCodes.OK);
+/** POST /api/v1/deliveries/:id/handoff/revoke */
+export async function revokeHandoffToken(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    const reason = typeof req.body?.reason === 'string' ? req.body.reason : undefined;
+    const status = await handoffTokenService.revokeCurrentToken(req.params.id, reason);
+    sendSuccess(res, status, 'Handoff token revoked', StatusCodes.OK);
   } catch (error) {
     next(error);
   }

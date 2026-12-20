@@ -5,6 +5,7 @@ import authenticate from '../middleware/authenticate';
 import {
   uploadProofOfDeliveryHandler,
   getProofOfDeliveryHandler,
+  submitProofAttestationHandler,
 } from '../controllers/proofOfDeliveryController';
 import { ALLOWED_PROOF_MIME_TYPES } from '../services/proofOfDeliveryService';
 import env from '../config/env';
@@ -48,5 +49,12 @@ router.post('/:id/proof-of-delivery', upload.single('file'), uploadProofOfDelive
  * @access  Authenticated
  */
 router.get('/:id/proof-of-delivery', getProofOfDeliveryHandler);
+
+/**
+ * @route   POST /api/v1/deliveries/:id/proof-of-delivery/attestation
+ * @desc    (Re)submit photo-hash attestation on-chain; GET exposes hash+status
+ * @access  Authenticated
+ */
+router.post('/:id/proof-of-delivery/attestation', submitProofAttestationHandler);
 
 export default router;

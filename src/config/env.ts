@@ -168,6 +168,15 @@ interface EnvConfig {
    * transactions. Optional; those endpoints return 503 without it.
    */
   ADMIN_CONTRACT_DEPLOYER_SECRET?: string;
+  /**
+   * Secret seed (`S...`) of the backend account that signs the on-chain
+   * delivery-completion (escrow release) transaction after a verified
+   * handoff (issue #373). The account must be authorised by the escrow
+   * contract to release (contract admin). Optional at boot; without it
+   * completion submissions escalate to the DLQ and deliveries stay
+   * `in_progress` — they are never marked completed locally.
+   */
+  DELIVERY_COMPLETION_SIGNER_SECRET?: string;
 
   // ── Escrow indexer ────────────────────────────────────────────
   /** Contract id the escrow indexer watches. Blank disables indexer jobs. */
@@ -263,6 +272,9 @@ interface EnvConfig {
   // ── Proof of delivery ──────────────────────────────────────────────────────
   PROOF_OF_DELIVERY_MAX_SIZE_MB: number;
   POD_ATTESTATION_SECRET: string;
+  /** Optional signer for on-chain PoD attestation (#374); unset = pending. */
+  POD_ATTESTATION_SIGNER_SECRET?: string;
+  SOROBAN_POD_ATTESTATION_FUNCTION: string;
 
   // ── Admin dashboard ──────────────────────────────────────────────────────
   /** TTL (s) of the Redis cache for aggregated admin dashboard metrics. Default: 60 */
@@ -476,6 +488,7 @@ const envSchema = z.object({
   STELLAR_BASE_FEE: numeric(z.coerce.number().int().min(1).default(100)),
   STELLAR_TRANSACTION_TIMEOUT_SECONDS: numeric(z.coerce.number().int().min(1).default(300)),
   ADMIN_CONTRACT_DEPLOYER_SECRET: z.preprocess(blankToUndefined, z.string().trim().optional()),
+  DELIVERY_COMPLETION_SIGNER_SECRET: z.preprocess(blankToUndefined, z.string().trim().optional()),
 
   // ── Escrow indexer ─────────────────────────────────────────────────────────
   ESCROW_CONTRACT_ID: z.string().trim().default(''),
@@ -537,6 +550,8 @@ const envSchema = z.object({
   // ── Proof of delivery ──────────────────────────────────────────────────────
   PROOF_OF_DELIVERY_MAX_SIZE_MB: numeric(z.coerce.number().int().min(1).default(8)),
   POD_ATTESTATION_SECRET: z.string().trim().min(16).default('change_me_in_prod_change_me'),
+  POD_ATTESTATION_SIGNER_SECRET: z.preprocess(blankToUndefined, z.string().trim().optional()),
+  SOROBAN_POD_ATTESTATION_FUNCTION: z.string().trim().min(1).default('attest_delivery_proof'),
 
   // ── Admin dashboard ──────────────────────────────────────────────────────
   /** TTL (s) of the Redis cache for aggregated admin dashboard metrics. Default: 60 */
