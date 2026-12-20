@@ -1,4 +1,4 @@
-import { Types } from 'mongoose';
+import { Types, type FlattenMaps } from 'mongoose';
 import { StatusCodes } from 'http-status-codes';
 import Delivery, { DeliveryStatus, IDelivery } from '../models/Delivery';
 import HandoffToken, {
@@ -65,6 +65,9 @@ export interface VerifyHandoffTokenResult {
 
 const LEGACY_HANDOFF_FIELDS =
   '+handoffTokenHash +handoffTokenExpiresAt +handoffTokenRegeneratedAt +handoffTokenUsedAt';
+
+/** Lean (plain-object) shape returned by `HandoffToken.findOne(...).lean()`. */
+type LeanHandoffToken = FlattenMaps<IHandoffToken> & { _id: Types.ObjectId };
 
 function attempt(
   outcome: HandoffScanOutcome,
@@ -516,7 +519,7 @@ export class HandoffTokenService {
     >,
     tokenHash: string,
     now: Date,
-  ): Promise<IHandoffToken | null> {
+  ): Promise<LeanHandoffToken | null> {
     if (!delivery.handoffTokenHash || delivery.handoffTokenHash !== tokenHash) return null;
     const expiresAt = delivery.handoffTokenExpiresAt ?? now;
     const state = delivery.handoffTokenUsedAt
@@ -535,7 +538,7 @@ export class HandoffTokenService {
         expiredAt: state === HandoffTokenState.EXPIRED ? expiresAt : undefined,
         scanAttempts: [],
       });
-      return created.toObject() as IHandoffToken;
+      return HandoffToken.findById(created._id).lean();
     } catch (error) {
       // Concurrent backfill/issuance won the unique tokenHash index.
       if ((error as { code?: number }).code === 11000) {

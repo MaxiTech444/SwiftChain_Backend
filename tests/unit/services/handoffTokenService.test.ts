@@ -199,8 +199,8 @@ describe('one-time verification', () => {
 
     const audits = await AuditLog.find({ action: 'handoff.scan' }).lean();
     expect(audits).toHaveLength(1);
-    expect(audits[0].meta.tokenOutcome).toBe('verified');
-    expect(audits[0].meta.tokenHash).toBe(hashQrToken(token));
+    expect(audits[0].meta?.tokenOutcome).toBe('verified');
+    expect(audits[0].meta?.tokenHash).toBe(hashQrToken(token));
   });
 
   it('rejects reuse of a verified token and persists the denied attempt', async () => {

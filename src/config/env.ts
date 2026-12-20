@@ -162,6 +162,18 @@ interface EnvConfig {
   /** Escrow contract function invoked to refund funds. Default: refund_escrow */
   SOROBAN_ESCROW_REFUND_FUNCTION: string;
   STELLAR_BASE_FEE: number;
+  /** Safety multiplier applied to Soroban fee estimates. Default: 2 */
+  SOROBAN_FEE_SAFETY_MULTIPLIER: number;
+  /** Upper bound (stroops) for Soroban fee estimates. Default: 1000000 */
+  SOROBAN_FEE_MAX_STROOPS: number;
+  /** Per-operation fee multiplier for escrow locks. Default: 3 */
+  SOROBAN_FEE_ESCROW_LOCK_MULTIPLIER: number;
+  /** Per-operation fee multiplier for contract calls. Default: 2 */
+  SOROBAN_FEE_CONTRACT_CALL_MULTIPLIER: number;
+  /** Per-operation fee multiplier for contract reads. Default: 1 */
+  SOROBAN_FEE_CONTRACT_READ_MULTIPLIER: number;
+  /** TTL (ms) for cached Soroban contract state reads; 0 disables. Default: 5000 */
+  SOROBAN_STATE_CACHE_TTL_MS: number;
   STELLAR_TRANSACTION_TIMEOUT_SECONDS: number;
   /**
    * Secret seed (`S...`) of the account that signs admin contract deploy/init
@@ -486,6 +498,12 @@ const envSchema = z.object({
   SOROBAN_ESCROW_RELEASE_FUNCTION: z.string().trim().min(1).default('release_escrow'),
   SOROBAN_ESCROW_REFUND_FUNCTION: z.string().trim().min(1).default('refund_escrow'),
   STELLAR_BASE_FEE: numeric(z.coerce.number().int().min(1).default(100)),
+  SOROBAN_FEE_SAFETY_MULTIPLIER: numeric(z.coerce.number().min(1).default(2)),
+  SOROBAN_FEE_MAX_STROOPS: numeric(z.coerce.number().int().min(1).default(1_000_000)),
+  SOROBAN_FEE_ESCROW_LOCK_MULTIPLIER: numeric(z.coerce.number().min(1).default(3)),
+  SOROBAN_FEE_CONTRACT_CALL_MULTIPLIER: numeric(z.coerce.number().min(1).default(2)),
+  SOROBAN_FEE_CONTRACT_READ_MULTIPLIER: numeric(z.coerce.number().min(1).default(1)),
+  SOROBAN_STATE_CACHE_TTL_MS: numeric(z.coerce.number().int().min(0).max(300_000).default(5000)),
   STELLAR_TRANSACTION_TIMEOUT_SECONDS: numeric(z.coerce.number().int().min(1).default(300)),
   ADMIN_CONTRACT_DEPLOYER_SECRET: z.preprocess(blankToUndefined, z.string().trim().optional()),
   DELIVERY_COMPLETION_SIGNER_SECRET: z.preprocess(blankToUndefined, z.string().trim().optional()),

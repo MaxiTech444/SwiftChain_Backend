@@ -11,6 +11,7 @@ export interface IEventLog extends Document {
   eventHash?: string | null;
   eventData?: Record<string, unknown>;
   processedAt: Date | null;
+  indexedAt?: Date | null;
   status: 'pending' | 'processed' | 'failed';
   errorMessage?: string | null;
   retries: number;
@@ -79,18 +80,14 @@ const EventLogSchema = new Schema<IEventLog, IEventLogModel>(
     },
     eventData: {
       type: Schema.Types.Mixed,
-      default: null,
+      required: true,
+      default: {},
     },
+    indexedAt: { type: Date, required: false },
     processedAt: {
       type: Date,
       default: null,
     },
-    transactionHash: { type: String, required: true, trim: true },
-    ledgerSequence: { type: Number, required: true },
-    contractId: { type: String, required: false },
-    eventData: { type: mongoose.Schema.Types.Mixed, required: true, default: {} },
-    indexedAt: { type: Date, required: false },
-    processedAt: { type: Date, required: true, default: null },
     status: {
       type: String,
       required: true,
@@ -257,5 +254,4 @@ EventLogSchema.static(
 
 const EventLog = mongoose.model<IEventLog, IEventLogModel>('EventLog', EventLogSchema);
 
-const EventLog = mongoose.model<IEventLog, IEventLogModel>('EventLog', EventLogSchema);
 export default EventLog;

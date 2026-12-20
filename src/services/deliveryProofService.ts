@@ -134,7 +134,7 @@ export interface DeliveryProofServiceDeps {
   rpc?: CompletionSubmissionRpcClient;
   /** Reads the backend signer secret; injectable so tests avoid the env. */
   signerSecret?: () => string | undefined;
-  dlq?: { addEntry(payload: unknown, errorReason: string): Promise<{ _id: unknown }> };
+  dlq?: { addEntry(payload: unknown, errorReason: string): Promise<{ _id?: unknown }> };
   /**
    * Append the completed milestone to the activity timeline and fan it out
    * (notifications/webhook/socket). Defaults to
@@ -627,7 +627,7 @@ export class DeliveryProofService {
     let dlqEntryId: string | undefined;
     try {
       const entry = await this.dlq.addEntry(payload, message);
-      dlqEntryId = String(entry._id);
+      dlqEntryId = entry._id ? String(entry._id) : undefined;
     } catch (dlqError) {
       logger.error(
         `[DeliveryProofService] Failed to save completion to DLQ — delivery=${deliveryId}: ` +
