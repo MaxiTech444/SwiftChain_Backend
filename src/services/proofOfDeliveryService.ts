@@ -71,7 +71,17 @@ export interface SubmitProofAttestationOptions {
 // module throws on import at base; sibling PR #532 moved this to rpcRetry).
 function isTransientAttestationError(error: unknown): boolean {
   const m = (error instanceof Error ? error.message : String(error)).toLowerCase();
-  return ['timeout','timed out','socket','econnreset','econnrefused','try again later','too many requests','service unavailable','bad gateway'].some((t)=>m.includes(t));
+  return [
+    'timeout',
+    'timed out',
+    'socket',
+    'econnreset',
+    'econnrefused',
+    'try again later',
+    'too many requests',
+    'service unavailable',
+    'bad gateway',
+  ].some((t) => m.includes(t));
 }
 
 export interface SubmitProofAttestationResult extends ProofAttestationSubmission {
@@ -265,7 +275,9 @@ export class ProofOfDeliveryService {
       .digest('hex');
     const actual = Buffer.from(proof.signedPayload.signature, 'hex');
     const expectedBuffer = Buffer.from(expected, 'hex');
-    return actual.length === expectedBuffer.length && crypto.timingSafeEqual(actual, expectedBuffer);
+    return (
+      actual.length === expectedBuffer.length && crypto.timingSafeEqual(actual, expectedBuffer)
+    );
   }
   /** Build the attestation from the persisted proof, integrity-checked. */
   async buildAttestation(deliveryId: string): Promise<ProofAttestation> {
@@ -335,7 +347,8 @@ export class ProofOfDeliveryService {
         async () => {
           attempts += 1;
           const result = await client.submitAttestation(attestation);
-          if (!result?.transactionHash) throw new Error('Attestation RPC returned no transaction hash.');
+          if (!result?.transactionHash)
+            throw new Error('Attestation RPC returned no transaction hash.');
           return result;
         },
         {

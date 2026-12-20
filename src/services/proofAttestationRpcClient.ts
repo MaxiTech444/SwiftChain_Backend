@@ -41,9 +41,7 @@ export class SorobanProofAttestationRpcClient implements ProofAttestationRpcClie
     return Boolean(this.signerSecret() && stellarConfig.escrowContractId);
   }
 
-  async submitAttestation(
-    attestation: ProofAttestation,
-  ): Promise<ProofAttestationSubmission> {
+  async submitAttestation(attestation: ProofAttestation): Promise<ProofAttestationSubmission> {
     const secret = this.signerSecret();
     if (!secret) {
       throw new AppError(
