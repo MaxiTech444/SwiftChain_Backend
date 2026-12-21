@@ -1,7 +1,7 @@
 import { Types } from 'mongoose';
 import AuditLog from '../models/AuditLog';
 
-export type HandoffAuditOutcome = 'verified' | 'invalid' | 'expired' | 'reused';
+export type HandoffAuditOutcome = 'verified' | 'invalid' | 'expired' | 'reused' | 'revoked';
 
 export interface HandoffScanInput {
   deliveryId?: string;
