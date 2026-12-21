@@ -634,14 +634,14 @@ export class EventPoller implements EventReplayer {
         });
         prometheusMetricsService.recordIndexerEventFailed(eventType);
         if (error instanceof EventPayloadValidationError) {
-          logger.error(
+          indexerLog(
+            'error',
             '[EventPoller] Event payload validation failed — skipping handler dispatch',
+            context,
             {
-              eventType,
               topic,
               transactionHash,
-              ledger: event.ledger,
-              issues: error.issues,
+              issues: JSON.stringify(error.issues),
               error: errorMessage,
             },
           );
