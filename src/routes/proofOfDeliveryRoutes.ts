@@ -5,7 +5,9 @@ import authenticate from '../middleware/authenticate';
 import {
   uploadProofOfDeliveryHandler,
   getProofOfDeliveryHandler,
-  submitProofAttestationHandler,
+  shareProofOfDeliveryHandler,
+  getSharedProofOfDeliveryHandler,
+  revokeProofShareLinkHandler,
 } from '../controllers/proofOfDeliveryController';
 import { ALLOWED_PROOF_MIME_TYPES } from '../services/proofOfDeliveryService';
 import env from '../config/env';
@@ -34,6 +36,8 @@ const upload = multer({
   },
 });
 
+router.get('/proof/share/:shareId', getSharedProofOfDeliveryHandler);
+
 router.use(authenticate);
 
 /**
@@ -50,11 +54,7 @@ router.post('/:id/proof-of-delivery', upload.single('file'), uploadProofOfDelive
  */
 router.get('/:id/proof-of-delivery', getProofOfDeliveryHandler);
 
-/**
- * @route   POST /api/v1/deliveries/:id/proof-of-delivery/attestation
- * @desc    (Re)submit photo-hash attestation on-chain; GET exposes hash+status
- * @access  Authenticated
- */
-router.post('/:id/proof-of-delivery/attestation', submitProofAttestationHandler);
+router.post('/:id/proof/share', shareProofOfDeliveryHandler);
+router.delete('/:id/proof/share/:shareId', revokeProofShareLinkHandler);
 
 export default router;
