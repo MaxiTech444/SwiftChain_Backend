@@ -29,12 +29,21 @@ import type {
 } from './proofOfDeliveryService';
 
 export class SorobanProofAttestationRpcClient implements ProofAttestationRpcClient {
+  private resolvedClient: ISorobanRpcClient | undefined;
+
   constructor(
-    private readonly client: ISorobanRpcClient = createSorobanRpcClient(),
+    // Resolved lazily so construction never touches Stellar config at
+    // import time (see SorobanCompletionRpcClient).
+    private readonly injectedClient?: ISorobanRpcClient,
     private readonly signerSecret: () => string | undefined = () =>
       env.POD_ATTESTATION_SIGNER_SECRET,
     private readonly pollDelayMs = 500,
   ) {}
+
+  private get client(): ISorobanRpcClient {
+    this.resolvedClient ??= this.injectedClient ?? createSorobanRpcClient();
+    return this.resolvedClient;
+  }
 
   /** True when a signer + contract are configured for on-chain attestation. */
   isConfigured(): boolean {

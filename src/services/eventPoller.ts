@@ -549,16 +549,6 @@ export class EventPoller implements EventReplayer {
         entityId: entityIdFromEvent(event),
       };
 
-      if (record.status !== 'pending') {
-        indexerLog('debug', '[EventPoller] Duplicate event skipped', context, {
-          topic,
-          transactionHash,
-          recordedStatus: record.status,
-        });
-        outcomes.push('duplicates');
-        continue;
-      }
-
       const prepared = uniqueEvents.get(key);
       if (!prepared) {
         throw new Error(`Missing prepared event data for transaction ${transactionHash}`);
@@ -566,7 +556,7 @@ export class EventPoller implements EventReplayer {
       const { payloadHash, eventHash } = prepared;
       const recordedPayloadHash = (record.eventData as { payloadHash?: string } | null)
         ?.payloadHash;
-      if (recordedPayloadHash && recordedPayloadHash !== payloadHash) {
+      if (existingKeys.has(key) && recordedPayloadHash && recordedPayloadHash !== payloadHash) {
         prometheusMetricsService.recordIndexerIngestionError();
         indexerLog('error', '[EventPoller] Conflicting late replay rejected', context, {
           topic,
@@ -578,6 +568,16 @@ export class EventPoller implements EventReplayer {
           recordedPayloadHash,
           payloadHash,
         );
+      }
+
+      if (record.status !== 'pending') {
+        indexerLog('debug', '[EventPoller] Duplicate event skipped', context, {
+          topic,
+          transactionHash,
+          recordedStatus: record.status,
+        });
+        outcomes.push('duplicates');
+        continue;
       }
 
       indexerLog('debug', '[EventPoller] Dispatching event to handler', context, {

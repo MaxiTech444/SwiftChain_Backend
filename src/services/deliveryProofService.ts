@@ -192,12 +192,17 @@ export function isRetryableCompletionError(error: unknown): boolean {
  */
 export class SorobanCompletionRpcClient implements CompletionSubmissionRpcClient {
   private readonly builder: EscrowTransactionBuilder;
+  private resolvedClient: ISorobanRpcClient | undefined;
 
   constructor(
     // NOTE: not `defaultSorobanRpcClient` from providers/adapters — that
     // module currently throws on import at base (missing stellarConfig
     // import), and importing it here would break the handoff endpoint.
-    private readonly client: ISorobanRpcClient = createSorobanRpcClient(),
+    // The default client is also resolved lazily (see `client` below) so
+    // constructing this service at module load never touches Stellar
+    // config — suites that mock `config/stellar` without
+    // `createSorobanRpcClient` must still be able to import the app.
+    private readonly injectedClient?: ISorobanRpcClient,
     private readonly pollDelayMs: number = POLL_INITIAL_DELAY_MS,
   ) {
     this.builder = new EscrowTransactionBuilder({
@@ -205,6 +210,11 @@ export class SorobanCompletionRpcClient implements CompletionSubmissionRpcClient
       prepare: (transaction: Transaction): Promise<Transaction> =>
         this.client.prepareTransaction(transaction),
     });
+  }
+
+  private get client(): ISorobanRpcClient {
+    this.resolvedClient ??= this.injectedClient ?? createSorobanRpcClient();
+    return this.resolvedClient;
   }
 
   async submitCompletion(input: CompletionSubmissionInput): Promise<CompletionSubmission> {
